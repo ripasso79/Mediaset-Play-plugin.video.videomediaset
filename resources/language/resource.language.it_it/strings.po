@@ -46,6 +46,18 @@ msgctxt "#32007"
 msgid "Ordina usando l'ordinamento mediaset (da più nuovo a più vecchio)"
 msgstr "Ordina usando l'ordinamento mediaset (da più nuovo a più vecchio)"
 
+msgctxt "#32008"
+msgid "Login token (copiato dal browser)"
+msgstr "Login token (copiato dal browser)"
+
+msgctxt "#32010"
+msgid "File con il token (Copia come cURL dal browser)"
+msgstr "File con il token (Copia come cURL dal browser)"
+
+msgctxt "#32009"
+msgid "Come ottenere il login token (guida)"
+msgstr "Come ottenere il login token (guida)"
+
 msgctxt "#32101"
 msgid "Tutto A-Z"
 msgstr "Tutto A-Z"
@@ -141,3 +153,69 @@ msgstr "Diretta"
 msgctxt "#32138"
 msgid "Ricomincia"
 msgstr "Ricomincia"
+
+msgctxt "#32139"
+msgid "Mediaset richiede un captcha per il login con email e password. Accedi dal browser e inserisci il login token nelle impostazioni (vedi la guida nel menu del plugin)."
+msgstr "Mediaset richiede un captcha per il login con email e password. Accedi dal browser e inserisci il login token nelle impostazioni (vedi la guida nel menu del plugin)."
+
+msgctxt "#32140"
+msgid "Login token non valido o scaduto. Generane uno nuovo dal browser (vedi la guida nel menu del plugin)."
+msgstr "Login token non valido o scaduto. Generane uno nuovo dal browser (vedi la guida nel menu del plugin)."
+
+msgctxt "#32141"
+msgid "Guida login token"
+msgstr "Guida login token"
+
+msgctxt "#32011"
+msgid "Accedi a Mediaset Infinity (codice QR o TV)"
+msgstr "Accedi a Mediaset Infinity (codice QR o TV)"
+
+msgctxt "#32012"
+msgid "Esci da Mediaset Infinity (dimentica l'accesso)"
+msgstr "Esci da Mediaset Infinity (dimentica l'accesso)"
+
+msgctxt "#32142"
+msgid "Da telefono o PC apri {url}[CR]e inserisci il codice:[CR][B]{pin}[/B]"
+msgstr "Da telefono o PC apri {url}[CR]e inserisci il codice:[CR][B]{pin}[/B]"
+
+msgctxt "#32143"
+msgid "Impossibile ottenere un codice da Mediaset. Riprova tra poco (dettagli nel kodi.log)."
+msgstr "Impossibile ottenere un codice da Mediaset. Riprova tra poco (dettagli nel kodi.log)."
+
+msgctxt "#32144"
+msgid "Codice scaduto. Riprova con 'Accedi con codice TV'."
+msgstr "Codice scaduto. Riprova con 'Accedi con codice TV'."
+
+msgctxt "#32145"
+msgid "Accesso eseguito. Il plugin ricorderà il tuo account."
+msgstr "Accesso eseguito. Il plugin ricorderà il tuo account."
+
+msgctxt "#32146"
+msgid "Codice confermato ma Mediaset non ha aperto la sessione (dettagli nel kodi.log)."
+msgstr "Codice confermato ma Mediaset non ha aperto la sessione (dettagli nel kodi.log)."
+
+msgctxt "#32147"
+msgid "Accesso con codice TV dimenticato."
+msgstr "Accesso con codice TV dimenticato."
+
+
+
+msgctxt "#32148"
+msgid "Per questo contenuto serve l'accesso a Mediaset Infinity. Vuoi accedere ora con il codice TV?"
+msgstr ""
+
+msgctxt "#32149"
+msgid "La sessione Mediaset e' scaduta. Vuoi accedere di nuovo con il codice TV?"
+msgstr ""
+
+msgctxt "#32150"
+msgid "Inquadra il codice QR con il telefono e conferma l'accesso.[CR][CR]Oppure apri [B]{url}[/B] da telefono o PC e inserisci questo codice:"
+msgstr ""
+
+msgctxt "#32151"
+msgid "Scade tra {min}:{sec:02d}  -  Indietro per annullare"
+msgstr ""
+
+msgctxt "#32152"
+msgid "Annulla"
+msgstr ""

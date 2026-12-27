@@ -46,6 +46,18 @@ msgctxt "#32007"
 msgid "Ordina usando l'ordinamento mediaset (da più nuovo a più vecchio)"
 msgstr "Order using mediaset ordering (from newer to older)"
 
+msgctxt "#32008"
+msgid "Login token (copiato dal browser)"
+msgstr "Login token (copied from the browser)"
+
+msgctxt "#32010"
+msgid "File con il token (Copia come cURL dal browser)"
+msgstr "Token file (Copy as cURL from the browser)"
+
+msgctxt "#32009"
+msgid "Come ottenere il login token (guida)"
+msgstr "How to get the login token (guide)"
+
 msgctxt "#32101"
 msgid "Tutto A-Z"
 msgstr "All A-Z"
@@ -141,3 +153,69 @@ msgstr "Live"
 msgctxt "#32138"
 msgid "Ricomincia"
 msgstr "Restart"
+
+msgctxt "#32139"
+msgid "Mediaset richiede un captcha per il login con email e password. Accedi dal browser e inserisci il login token nelle impostazioni (vedi la guida nel menu del plugin)."
+msgstr "Mediaset requires a captcha for email and password login. Sign in from a browser and enter the login token in the settings (see the guide in the add-on menu)."
+
+msgctxt "#32140"
+msgid "Login token non valido o scaduto. Generane uno nuovo dal browser (vedi la guida nel menu del plugin)."
+msgstr "Login token is invalid or expired. Generate a new one from the browser (see the guide in the add-on menu)."
+
+msgctxt "#32141"
+msgid "Guida login token"
+msgstr "Login token guide"
+
+msgctxt "#32011"
+msgid "Accedi a Mediaset Infinity (codice QR o TV)"
+msgstr "Sign in to Mediaset Infinity (QR or TV code)"
+
+msgctxt "#32012"
+msgid "Esci da Mediaset Infinity (dimentica l'accesso)"
+msgstr "Sign out of Mediaset Infinity (forget sign-in)"
+
+msgctxt "#32142"
+msgid "Da telefono o PC apri {url}[CR]e inserisci il codice:[CR][B]{pin}[/B]"
+msgstr "On your phone or PC open {url}[CR]and enter the code:[CR][B]{pin}[/B]"
+
+msgctxt "#32143"
+msgid "Impossibile ottenere un codice da Mediaset. Riprova tra poco (dettagli nel kodi.log)."
+msgstr "Could not get a code from Mediaset. Try again later (details in kodi.log)."
+
+msgctxt "#32144"
+msgid "Codice scaduto. Riprova con 'Accedi con codice TV'."
+msgstr "Code expired. Try 'Sign in with TV code' again."
+
+msgctxt "#32145"
+msgid "Accesso eseguito. Il plugin ricorderà il tuo account."
+msgstr "Signed in. The add-on will remember your account."
+
+msgctxt "#32146"
+msgid "Codice confermato ma Mediaset non ha aperto la sessione (dettagli nel kodi.log)."
+msgstr "Code confirmed but Mediaset did not open the session (details in kodi.log)."
+
+msgctxt "#32147"
+msgid "Accesso con codice TV dimenticato."
+msgstr "TV code sign-in removed."
+
+
+
+msgctxt "#32148"
+msgid "Per questo contenuto serve l'accesso a Mediaset Infinity. Vuoi accedere ora con il codice TV?"
+msgstr "This content requires a Mediaset Infinity sign-in. Sign in now with a TV code?"
+
+msgctxt "#32149"
+msgid "La sessione Mediaset e' scaduta. Vuoi accedere di nuovo con il codice TV?"
+msgstr "Your Mediaset session has expired. Sign in again with a TV code?"
+
+msgctxt "#32150"
+msgid "Inquadra il codice QR con il telefono e conferma l'accesso.[CR][CR]Oppure apri [B]{url}[/B] da telefono o PC e inserisci questo codice:"
+msgstr "Scan the QR code with your phone and confirm the sign-in.[CR][CR]Or open [B]{url}[/B] on a phone or PC and enter this code:"
+
+msgctxt "#32151"
+msgid "Scade tra {min}:{sec:02d}  -  Indietro per annullare"
+msgstr "Expires in {min}:{sec:02d}  -  Back to cancel"
+
+msgctxt "#32152"
+msgid "Annulla"
+msgstr "Cancel"

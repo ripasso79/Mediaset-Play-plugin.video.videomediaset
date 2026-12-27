@@ -1,5 +1,6 @@
 import json
 import xml.etree.ElementTree as ET
+from uuid import uuid4
 from phate89lib import rutils, staticutils  # pylint: disable=import-error
 try:
     from urllib.parse import urlencode, quote
@@ -9,12 +10,30 @@ except ImportError:
 
 class Mediaset(rutils.RUtils):
 
-    USERAGENT = "VideoMediaset Kodi Addon"
+    USERAGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                 "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+    APP_NAME = "web/mediasetplay-web"
+    PLAYBACK_APP_NAME = "web//mediasetplay-web/1.10.0-b553368"
+    TV_ACTION_URL = "https://services-ott-prod-fe.mediaset.net/ita/idm/v3.0/action"
+    TV_LOGIN_PAGE = "https://mediasetinfinity.mediaset.it/tv"
+    GRAPHQL_URL = "https://mediasetplay.api-graph.mediaset.it/"
+    GRAPHQL_SEARCH_HASH = "0cbec614877306e7f2814d2c16163d510c8fc87f1677bc34f95f4f55dc027dce"
 
     def __init__(self):
+        self.__clientId = str(uuid4())
         self.__UID = ''
         self.__UIDSignature = ''
         self.__signatureTimestamp = ''
+        self.__idToken = ''
+        self.__sid = ''
+        self.__beToken = ''
+        self.__caToken = ''
+        self.__adminBeToken = ''
+        self.__account = {}
+        self.__persona = {}
+        self.isLoggedIn = False
+        self.lastLoginError = ''
+        self.lastLoginDetail = ''
         self.apigw = ''
         self.cts = ''
         self.__tracecid = ''
@@ -47,7 +66,7 @@ class Mediaset(rutils.RUtils):
             'CWHOMEBRANDS': 'personToContentHomepage',
             'CWHOMEFICTIONNOWELITE': 'stagioniFictionSerieTvSezione',
             'CWHOMEFICTIONNOWPOP': 'stagioniFictionSerieTvHomepage',
-            'CWHOMEPROGTVNOW': 'stagioniProgrammiTv',
+            'CWHOMEPROGTVNOW': 'personToContentHomepage',
             'CWKIDSBOINGFORYOU': 'kidsBoing',
             'CWKIDSCARTOONITO': 'kidsCartoonito',
             'CWKIDSMEDIASETBRAND': 'kidsMediaset',
@@ -133,74 +152,163 @@ class Mediaset(rutils.RUtils):
             "https://api.one.accedo.tv/session?appKey=59ad346f1de1c4000dfd09c5&uuid=sdd")
         self.setHeader('x-session', res.json()['sessionKey'])
 
-    def login(self, user, password):
-        self.log('Trying to login with user data', 4)
-        data = {
-            "loginID": user,
-            "password": password,
-            "sessionExpiration": "31536000",
-            "targetEnv": "jssdk",
-            "include": "profile,data,emails,subscriptions,preferences,id_token,data.fastLoginPIN,data.civico,",
-            "includeUserInfo": "true",
-            "loginMode": "standard",
-            "lang": "it",
-            "APIKey": "3_l-A-KKZVONJdGd272x41mezO6AUV4mUoxOdZCMfccvEXAJa6COVXyT_tUdQI03dh",
-            "cid": "mediaset-web-mediaset.it programmi-mediaset Default",
-            "source": "showScreenSet",
-            "sdk": "js_latest",
-            "authMode": "cookie",
-            "pageURL": "https://mediasetinfinity.mediaset.it/",
-            "sdkBuild": 13622,
-            "format": "json"}
-        res = self.createRequest(
-            "https://login.mediaset.it/accounts.login", post=data)
-        s = res.text.strip().replace('gigya.callback(', '', 1)
-        if s[-1:] == ';':
-            s = s[:-1]
-        if s[-1:] == ')':
-            s = s[:-1]
-        jsn = json.loads(s)
-        if jsn['errorCode'] != 0:
-            self.log('Login with user data failed', 4)
-            return False
-        self.__UID = jsn['UID']
-        self.__UIDSignature = jsn['UIDSignature']
-        self.__signatureTimestamp = jsn['signatureTimestamp']
-        self.log('Logged with user {} successfully', 4)
-        return self.__getAPIKeys(True)
-
     def anonymousLogin(self):
         return self.__getAPIKeys()
 
     def __getAPIKeys(self, login=False):
         if login:
-            data = {"platform": "pc",
-                    "UID": self.__UID,
-                    "UIDSignature": self.__UIDSignature,
-                    "signatureTimestamp": self.__signatureTimestamp,
-                    "appName": "web/mediasetplay-web/bd16667"}
-            url = "https://api-ott-prod-fe.mediaset.net/PROD/play/idm/account/login/v1.0"
+            self.isLoggedIn = False
+            data = {
+                'appName': self.APP_NAME,
+                'gt': self.__idToken,
+                'client_id': self.__clientId,
+                'include': 'personas,adminBeToken',
+            }
+            url = 'https://api-ott-prod-fe.mediaset.net/PROD/play/idm/account/login/v2.0'
         else:
-            data = {"cid": "dc4e7d82-89a5-4a96-acac-d3c7f2ca6d67",
-                    "platform": "pc",
-                    "appName": "web/mediasetplay-web/576ea90"}
-            url = "https://api-ott-prod-fe.mediaset.net/PROD/play/idm/anonymous/login/v1.0"
-        res = self.SESSION.post(url, json=data, verify=False)
+            self.isLoggedIn = False
+            data = {'client_id': self.__clientId, 'appName': self.APP_NAME}
+            url = "https://api-ott-prod-fe.mediaset.net/PROD/play/idm/anonymous/login/v2.0"
+        self.setHeader('Authorization', '')
+        res = self.SESSION.post(url, json=data)
+        if not res.ok:
+            self.log('Mediaset login failed with HTTP status {}'.format(res.status_code), 4)
+            self.lastLoginDetail = 'idm login{}: HTTP {}'.format(' account' if login else '', res.status_code)
+            return False
         jsn = res.json()
-        if not jsn['isOk']:
+        if not jsn.get('isOk'):
+            self.log('Mediaset login response did not contain a valid session', 4)
+            self.lastLoginDetail = 'idm login{}: isOk=false {}'.format(' account' if login else '', str(jsn.get('errors') or jsn.get('error') or '')[:200])
             return False
 
-        self.apigw = res.headers['t-apigw']
-        self.cts = res.headers['t-cts']
-        self.setHeader('t-apigw', self.apigw)
-        self.setHeader('t-cts', self.cts)
-        self.__tracecid = jsn['response']['traceCid']
-        self.__cwid = jsn['response']['cwId']
+        response = jsn.get('response', {})
+        if login:
+            self.__sid = response.get('sid', '')
+            self.__caToken = response.get('caToken', '')
+            self.__adminBeToken = response.get('adminBeToken', '')
+            self.__account = response.get('account', {})
+            if not self.__sid or not self.__caToken or not self.__account:
+                self.log('Mediaset account login returned incomplete session data', 4)
+                self.lastLoginDetail = 'idm login account: sessione incompleta'
+                return False
+        else:
+            self.__sid = response.get('sid', '')
+            self.__beToken = response.get('beToken', '')
+            if not self.__sid or not self.__beToken:
+                self.log('Mediaset anonymous login returned an incomplete session', 4)
+                return False
+            self.setHeader('Authorization', 'Bearer ' + self.__beToken)
+            self.setHeader('User-Agent', self.USERAGENT)
+            self.setHeader('Origin', 'https://mediasetinfinity.mediaset.it')
+            self.setHeader('Referer', 'https://mediasetinfinity.mediaset.it/')
         self.log('Retrieved keys successfully', 4)
         return True
 
+    def __loginPersona(self):
+        personas = self.__account.get('personas', [])
+        default_id = (self.__account.get('accountSettings') or {}).get('default')
+        default_key = str(default_id or '').rsplit('/', 1)[-1]
+        persona = next((p for p in personas if p.get('id') == default_id or
+                        (default_key and str(p.get('id', '')).rsplit('/', 1)[-1] == default_key)),
+                       None)
+        if not persona and personas:
+            persona = personas[0]
+        if not persona:
+            self.log('Mediaset account does not contain a selectable profile', 4)
+            self.lastLoginDetail = 'persona: nessun profilo'
+            return False
+
+        url = ('https://api-ott-prod-fe.mediaset.net/PROD/play/'
+               'idm/persona/login/v2.0?sid={}'.format(self.__sid))
+        response = self.SESSION.post(url, json={
+            'caToken': self.__caToken,
+            'id': persona.get('id', ''),
+        })
+        if not response.ok:
+            self.log('Mediaset profile login failed with HTTP status {}'.format(
+                response.status_code), 4)
+            self.lastLoginDetail = 'persona login: HTTP {}'.format(response.status_code)
+            return False
+        data = response.json()
+        if not data.get('isOk') or not (data.get('response') or {}).get('beToken'):
+            self.log('Mediaset profile login did not return a valid session', 4)
+            self.lastLoginDetail = 'persona login: sessione non valida'
+            return False
+
+        self.__beToken = data['response']['beToken']
+        self.__persona = persona
+        self.isLoggedIn = True
+        self.setHeader('Authorization', 'Bearer ' + self.__beToken)
+        return True
+
+    # ---- accesso con codice TV (come le app per Smart TV) ----
+    def __tvPost(self, step, payload):
+        jsn = {}
+        for headers in ({'Authorization': None}, {}):
+            try:
+                res = self.SESSION.post('{}/{}'.format(self.TV_ACTION_URL, step),
+                                        json=payload, headers=headers)
+                jsn = res.json()
+            except Exception as exc:  # pylint: disable=broad-except
+                self.lastLoginDetail = 'tv {}: {}'.format(step, type(exc).__name__)
+                continue
+            if jsn.get('isOk') or (jsn.get('response') or {}):
+                return jsn
+            self.lastLoginDetail = 'tv {}: {}'.format(
+                step, str(jsn.get('error') or jsn)[:200])
+        return jsn
+
+    def tvCodeCreate(self):
+        """Chiede a Mediaset un codice da confermare su mediasetinfinity.mediaset.it/tv.
+        Restituisce dict con action_pin, action_id, action_ttl oppure None."""
+        info = {"msg": "Accedi", "stepCurrent": "1", "stepTotal": "1",
+                "appName": self.PLAYBACK_APP_NAME}
+        jsn = self.__tvPost('create', {
+            "action_name": "LOGIN",
+            "action_url": self.TV_LOGIN_PAGE + "?pin={action_pin}",
+            "action_data": {"client_id": self.__clientId, "appName": self.PLAYBACK_APP_NAME},
+            "action_info": info,
+        })
+        act = jsn.get('response') or {}
+        if act.get('action_pin') and act.get('action_id'):
+            return act
+        if not self.lastLoginDetail:
+            self.lastLoginDetail = 'tv create: risposta inattesa {}'.format(str(jsn)[:200])
+        return None
+
+    def tvCodeCheck(self, action_id):
+        """None finche' il codice non e' confermato; poi la risposta completa."""
+        jsn = self.__tvPost('pair', {"action_id": action_id})
+        progress = jsn.get('response') or {}
+        return progress if progress.get('action_complete') else None
+
+    def loginWithTvResult(self, progress):
+        login = (progress.get('action_result') or {}).get('login') or {}
+        return self.loginWithCaToken(login.get('caToken'), login.get('account'))
+
+    def loginWithCaToken(self, ca_token, account):
+        """Login con la sessione salvata dall'accesso con codice TV (caToken + account)."""
+        self.lastLoginError = ''
+        if not ca_token or not account:
+            self.lastLoginError = 'tv'
+            self.lastLoginDetail = 'sessione TV incompleta'
+            return False
+        self.__caToken = ca_token
+        self.__account = account
+        if not self.__loginPersona():
+            self.lastLoginError = 'tv'
+            self.anonymousLogin()
+            return False
+        return True
+
+    def getTvSession(self):
+        return {'caToken': self.__caToken, 'account': self.__account}
+
+    def __getThePlatformJson(self, url):
+        return self.getJson(url, headers={'Authorization': None})
+
     def __getEntriesFromUrl(self, url, args=None):
-        data = self.getJson(self.__create_url(url, args))
+        data = self.__getThePlatformJson(self.__create_url(url, args))
         if data and 'entries' in data:
             return data['entries']
         return data
@@ -224,9 +332,6 @@ class Mediaset(rutils.RUtils):
     def __getElsFromUrlV2(self, url):
         res = None
         hasMore = False
-        r = self.SESSION.options(url)
-        if not r.ok:
-            return res, hasMore
         data = self.getJson(url)
         if data and 'isOk' in data and data['isOk']:
             if 'response' in data and 'pagination' in data['response']:
@@ -244,9 +349,6 @@ class Mediaset(rutils.RUtils):
     def __getCatsFromUrlV2(self, url, tmpid):
         res = None
         hasMore = False
-        r = self.SESSION.options(url)
-        if not r.ok:
-            return res, hasMore
         data = self.getJson(url)
         if data and 'isOk' in data and data['isOk']:
             if 'response' in data and 'pagination' in data['response']:
@@ -265,16 +367,74 @@ class Mediaset(rutils.RUtils):
         return res, hasMore
 
     def __getsectionsFromEntryID(self, eid):
-        self.__getAPISession()
-        jsn = self.getJson(
-            "https://api.one.accedo.tv/content/entry/{eid}?locale=it".format(eid=eid))
-        if jsn and "components" in jsn:
-            eid = quote(",".join(jsn["components"]))
-            jsn = self.getJson(
-                "https://api.one.accedo.tv/content/entries?id={eid}&locale=it".format(eid=eid))
-            if jsn and 'entries' in jsn:
-                return jsn['entries']
-        return False
+        sections = {
+            "5acfc8011de1c4000b6ec953": [
+                ("Programmi TV", "CWHOMEPROGTVNOW"),
+                ("Daytime", "CWPROGTVDAY"),
+                ("Cucina e lifestyle", "CWPROGTVMAGAZINE"),
+                ("Prima serata", "CWPROGTVPRIME"),
+                ("Sport", "CWPROGTVSPORT"),
+                ("Talent e reality", "CWPROGTVTALENT"),
+                ("Talk", "CWPROGTVTALK"),
+                ("Telegiornali", "CWPROGTVTG"),
+                ("Varietà", "CWPROGTVVARIETY"),
+            ],
+            "5acfcb3c23eec6000d64a6a4": [
+                ("Avventura", "CWFICTIONADVENTURE"),
+                ("Biografico", "CWFICTIONBIOGRAPHICAL"),
+                ("Commedia", "CWFICTIONCOMEDY"),
+                ("Drammatico", "CWFICTIONDRAMATIC"),
+                ("Poliziesco", "CWFICTIONPOLICE"),
+                ("Sentimentale", "CWFICTIONSENTIMENTAL"),
+                ("Sit-com", "CWFICTIONSITCOM"),
+                ("Soap opera", "CWFICTIONSOAP"),
+            ],
+            "60939f971de1c400174817cb": [
+                ("Azione, thriller e avventura", "CWFILMACTION"),
+                ("Classici", "CWFILMCLASSIC"),
+                ("Commedia", "CWFILMCOMEDY"),
+                ("Documentari", "CWFILMDOCU"),
+                ("Drammatico", "CWFILMDRAMATIC"),
+                ("Sentimentale", "CWFILMSENTIMENTAL"),
+            ],
+            "5acfcb8323eec6000d64a6b3": [
+                ("Boing", "CWKIDSBOINGFORYOU"),
+                ("Cartoonito", "CWKIDSCARTOONITO"),
+                ("Bambini", "CWKIDSMEDIASETBRAND"),
+            ],
+            "5bfd17c423eec6001aec49f9": [
+                ("Biografie e storia", "CWDOCUBIOSTORIE"),
+                ("Inchieste", "CWDOCUINCHIESTE"),
+                ("Natura e animali", "CWDOCUNATURANIMALI"),
+                ("Scienza e tecnologia", "CWDOCUSCIENZATECH"),
+                ("Spazio", "CWDOCUSPAZIO"),
+            ],
+        }
+        return [{'title': title, 'uxReference': reference}
+                for title, reference in sections.get(eid, [])]
+
+    def __createRecoUrl(self, uxreference='', shortid='', pageels=24, page=1):
+        args = {
+            'uxReference': uxreference,
+            'shortId': shortid,
+            'query': '',
+            'params': '',
+            'contentId': '',
+            'sid': self.__sid,
+            'property': 'play',
+            'tenant': 'play-prod-v2',
+            'deviceId': self.__clientId,
+            'sessionId': self.__sid,
+            'page': page or 1,
+            'hitsPerPage': pageels,
+        }
+        account_type = 'anonymous'
+        if self.isLoggedIn:
+            account_type = 'account'
+            args['userId'] = self.__account['name']
+            args['personaShortId'] = self.__persona.get('shortId', '')
+        return ('https://api-ott-prod-fe.mediaset.net/PROD/play/reco/{}/v2.0?'.format(
+            account_type) + urlencode(args))
 
     def __createMediasetUrl(self, base, pageels=None, page=None, args=None, passkeys=True):
         if args is None:
@@ -352,18 +512,17 @@ class Mediaset(rutils.RUtils):
 
     def OttieniFilmPerTipo(self, catcode, pageels=24, page=1):
         self.log('Trying to get the movie list', 4)
-        url = f"https://api-ott-prod-fe.mediaset.net/PROD/play/reco/anonymous/v2.0?uxReference={catcode}&shortId=&query=&params=&contentId=&sid=62b41c3e-e72f-4b49-ac50-499b764b1d01&property=play&tenant=play-prod-v2&userContext=iwiAeyJwbGF0Zm9ybSI6IndlYiJ9Aw%3D%3D&aresContext=&clientId=G00ACCwObNtI1hELC00Y%2F1lLGLO9DiMr61MsOinSApNJaWtOOU0CpThpZXaiw8YYOJa0mtUNXCoONJ7UmP4IHgM%3D&page={page}&hitsPerPage={pageels}"
-        return self.__getElsFromUrlV2(url)
+        return self.__getElsFromUrlV2(
+            self.__createRecoUrl(uxreference=catcode, pageels=pageels, page=page))
 
     def OttieniFilmPerId(self, id, pageels=10, page=1):
         self.log('Trying to get the movie list', 4)
-        eid = quote(id)
-        url = f"https://api-ott-prod-fe.mediaset.net/PROD/play/reco/anonymous/v2.0?uxReference=&shortId={eid}&query=&params=&contentId=&sid=62b41c3e-e72f-4b49-ac50-499b764b1d01&property=play&tenant=play-prod-v2&userContext=iwiAeyJwbGF0Zm9ybSI6IndlYiJ9Aw%3D%3D&aresContext=&clientId=G00ACCwObNtI1hELC00Y%2F1lLGLO9DiMr61MsOinSApNJaWtOOU0CpThpZXaiw8YYOJa0mtUNXCoONJ7UmP4IHgM%3D&page={page}&hitsPerPage={pageels}"
-        return self.__getElsFromUrlV2(url)
+        return self.__getElsFromUrlV2(
+            self.__createRecoUrl(shortid=id, pageels=pageels, page=page))
 
     def __OttieniBlocchi(self, catcode, pageels=15, page=1):
         self.log('Trying to get the movie categories list', 4)
-        url = f"https://api-ott-prod-fe.mediaset.net/PROD/play/reco/anonymous/v2.0?uxReference={catcode}&shortId=&query=&params=&contentId=&sid=62b41c3e-e72f-4b49-ac50-499b764b1d01&property=play&tenant=play-prod-v2&userContext=iwiAeyJwbGF0Zm9ybSI6IndlYiJ9Aw%3D%3D&aresContext=&clientId=G00ACCwObNtI1hELC00Y%2F1lLGLO9DiMr61MsOinSApNJaWtOOU0CpThpZXaiw8YYOJa0mtUNXCoONJ7UmP4IHgM%3D&page={page}&hitsPerPage={pageels}"
+        url = self.__createRecoUrl(uxreference=catcode, pageels=pageels, page=page)
         return self.__getCatsFromUrlV2(url, catcode)
 
     def OttieniBlocchiFilm(self):
@@ -401,15 +560,40 @@ class Mediaset(rutils.RUtils):
 
     def OttieniProgrammiGenere(self, gid, pageels=100, page=None):
         self.log('Trying to get the programs from section id ' + gid, 4)
-        url = self.__createMediasetUrl(
-            "https://api-ott-prod-fe.mediaset.net/PROD/play/rec2/cataloguelisting/v1.0",
-            pageels=pageels, page=page, args={'platform': 'pc', 'uxReference': self.uxReferenceMapping[gid]})
-        return self.__getElsFromUrl(url)
+        uxreference = self.uxReferenceMapping[gid]
+        url = self.__createRecoUrl(
+            uxreference=uxreference, pageels=pageels, page=page or 1)
+        entries, hasMore = self.__getElsFromUrlV2(url)
+        if entries is not None:
+            for entry in entries:
+                if str(entry.get('programtype', '')).lower() == 'serie':
+                    entry['seriesId'] = entry.get('seriesId') or entry.get('guid')
+            if (uxreference == 'personToContentHomepage' and pageels > 0 and
+                    len(entries) >= pageels):
+                hasMore = True
+        return entries, hasMore
 
     def OttieniStagioni(self, seriesId, sort=None, erange=None):
         self.log('Trying to get the seasons from series id {}'.format(seriesId), 4)
-        url = 'https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/mediaset-prod-tv-seasons/feed'
+        if not seriesId:
+            return []
+        if not seriesId.startswith('http'):
+            seriesId = ('http://data.entertainment.tv.theplatform.eu/entertainment/'
+                        'data/Program/guid/2702976343/{}').format(seriesId)
+        url = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/'
+               'mediaset-prod-tv-seasons-v2?')
         args = {'bySeriesId': seriesId}
+        if sort:
+            args['sort'] = sort
+        if erange:
+            args['range'] = erange
+        return self.__getEntriesFromUrl(url, args)
+
+    def OttieniVideoStagione(self, seasonId, sort=None, erange=None):
+        self.log('Trying to get the videos from season {}'.format(seasonId), 4)
+        url = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/'
+               'mediaset-prod-all-programs-v2?')
+        args = {'byTvSeasonId': seasonId}
         if sort:
             args['sort'] = sort
         if erange:
@@ -438,7 +622,8 @@ class Mediaset(rutils.RUtils):
 
     def OttieniCanaliLive(self, sort=None, erange=None):
         self.log('Trying to get the live channels list', 4)
-        url = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/mediaset-prod-all-stations?')
+        url = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/'
+               'mediaset-prod-all-stations-v2?')
         args = {}
         if sort:
             args['sort'] = sort
@@ -447,26 +632,96 @@ class Mediaset(rutils.RUtils):
         return self.__getEntriesFromUrl(url, args)
 
     def Cerca(self, query, section=None, pageels=100, page=None):
-        args = {'query': query, 'platform': 'pc'}
-        if section:
-            args['uxReference'] = self.uxReferenceMapping[section]
-        url = self.__createMediasetUrl(
-            'https://api-ott-prod-fe.mediaset.net/PROD/play/rec2/search/v1.0', pageels=pageels, page=page, args=args)
-        return self.__getElsFromUrl(url)
+        variables = {
+            'after': None,
+            'first': min(pageels, 24),
+            'property': 'search',
+            'query': query,
+            'uxReference': 'main',
+            'variant': None,
+        }
+        extensions = {
+            'persistedQuery': {
+                'version': 1,
+                'sha256Hash': self.GRAPHQL_SEARCH_HASH,
+            }
+        }
+        headers = {
+            'x-m-platform': 'WEB',
+            'x-m-property': 'MPLAY',
+            'x-m-app-version': '1.3.0-h1',
+            'User-Agent': self.USERAGENT,
+            'Referer': 'https://mediasetinfinity.mediaset.it/',
+        }
+        url = self.__create_url(self.GRAPHQL_URL, {
+            'extensions': json.dumps(extensions, separators=(',', ':')),
+            'variables': json.dumps(variables, separators=(',', ':')),
+        })
+        response = self.SESSION.get(url, headers=headers)
+        if not response.ok:
+            self.log('Mediaset search failed with HTTP status {}'.format(response.status_code), 4)
+            return None, False
+        data = response.json()
+        if data.get('errors'):
+            self.log('Mediaset search returned a GraphQL error', 4)
+            return None, False
+
+        cards = []
+        seen = set()
+
+        def gather_cards(value):
+            if isinstance(value, dict):
+                if value.get('__typename') in ('SeriesItem', 'VideoItem') and value.get('guid'):
+                    if value['guid'] not in seen:
+                        seen.add(value['guid'])
+                        cards.append(value)
+                for child in value.values():
+                    gather_cards(child)
+            elif isinstance(value, list):
+                for child in value:
+                    gather_cards(child)
+
+        gather_cards(data.get('data', {}))
+        programs = []
+        for card in cards:
+            title = card.get('cardTitle')
+            if not title:
+                continue
+            is_series = card.get('__typename') == 'SeriesItem'
+            is_movie = (card.get('editorialType') or '').lower() == 'movie'
+            if section == 'CWSEARCHBRAND' and not is_series:
+                continue
+            if section == 'CWSEARCHMOVIE' and not is_movie:
+                continue
+            if section in ('CWSEARCHCLIP', 'CWSEARCHEPISODE') and is_series:
+                continue
+            if is_series:
+                programs.append({
+                    'title': title,
+                    'seriesId': card['guid'],
+                    'description': card.get('cardText', ''),
+                })
+            else:
+                programs.append({
+                    'title': title,
+                    'guid': card['guid'],
+                    'programType': 'movie' if is_movie else 'episode',
+                    'description': card.get('cardText', ''),
+                    'media': [{'pid': card['guid']}],
+                })
+        return programs, False
 
     def OttieniGuidaTV(self, chid, start, finish):
         self.log(('Trying to get the tv guide from {} channel '
                   'starting {} finishing {}').format(chid, str(start), str(finish)), 4)
         args = {'byCallSign': chid, 'byListingTime': '{s}~{f}'.format(s=str(start), f=str(finish))}
-        url = self.__createMediasetUrl(
-            "https://api-ott-prod-fe.mediaset.net/PROD/play/alive/allListingFeedEpg/v1.0?",
-            pageels=None, page=None, args=args)
-        res = self.__getElsFromUrl(url)
-        if res is not None:
-            if res and res[0]:
-                return res[0][0]
+        url = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/'
+               'mediaset-prod-all-listings-v2?')
+        res = self.__getEntriesFromUrl(url, args)
+        if not isinstance(res, list):
+            self.log('Mediaset TV guide request did not return listing data', 4)
             return {}
-        return res
+        return res[0] if res else {}
 
     def OttieniProgrammiLive(self, sort=None):
         self.log('Trying to get the live programs', 4)
@@ -475,26 +730,171 @@ class Mediaset(rutils.RUtils):
         if sort:
             args['sort'] = sort
         url = self.__createMediasetUrl(
-            "https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/mediaset-prod-all-listings?",
+            "https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/mediaset-prod-all-listings-v2?",
             pageels=None, page=None, args=args, passkeys=False)
         return self.__getEntriesFromUrl(url)
 
     def OttieniLiveStream(self, guid):
         self.log('Trying to get live and rewind channel program of id {}'.format(guid), 4)
         url = 'https://static3.mediasetplay.mediaset.it/apigw/nownext/{}.json'.format(guid)
-        return self.__getElsFromUrl(url)
+        data = self.getJson(url)
+        if not isinstance(data, dict) or not data.get('isOk'):
+            self.log('Mediaset live channel request did not return valid data', 4)
+            return []
+        response = data.get('response')
+        if not isinstance(response, dict):
+            self.log('Mediaset live channel response did not contain station data', 4)
+            return []
+        stations = response.get('stations', {})
+        if isinstance(stations, dict):
+            station = next(iter(stations.values()), None)
+        elif isinstance(stations, list):
+            station = next(iter(stations), None)
+        else:
+            station = None
+        if not isinstance(station, dict):
+            self.log('Mediaset live channel response did not contain station data', 4)
+            return []
+        result = station.copy()
+        for key in ('currentListing', 'nextListing', 'publicUrl'):
+            if key in response:
+                result[key] = response[key]
+        return [result]
 
     def OttieniInfoDaGuid(self, guid):
         self.log('Trying to get info from guid ' + guid, 4)
         url = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/mediaset-prod-all-programs/'
                'guid/-/{guid}').format(guid=guid)
-        data = self.getJson(url)
+        data = self.__getThePlatformJson(url)
         if data and 'isException' not in data:
             return data
         return False
 
     def OttieniDatiVideo(self, pid, live=False):
         self.log('Trying to get video data from pid ' + pid, 4)
+        if not live:
+            payload = {
+                'contentId': pid,
+                'streamType': 'VOD',
+                'delivery': 'Streaming',
+                'createDevice': True,
+                'overrideAppName': self.PLAYBACK_APP_NAME,
+            }
+            # il sito usa playback v3.0 su services-ott-prod-fe; la v2.0 resta come ripiego
+            data = {}
+            selector = None
+            for url in ('https://services-ott-prod-fe.mediaset.net/ita/playback/v3.0/'
+                        'check?sid={}'.format(self.__sid),
+                        'https://api-ott-prod-fe.mediaset.net/PROD/play/'
+                        'playback/check/v2.0?sid={}'.format(self.__sid)):
+                try:
+                    response = self.SESSION.post(url, json=payload)
+                except Exception:  # pylint: disable=broad-except
+                    continue
+                if not response.ok:
+                    self.log('Playback request failed with HTTP status {}'.format(
+                        response.status_code), 4)
+                    continue
+                try:
+                    data = response.json()
+                except ValueError:
+                    continue
+                selector = (data.get('response') or {}).get('mediaSelector')
+                if data.get('isOk') and selector and selector.get('url'):
+                    self.lastPlaybackService = data.get('service') or url
+                    break
+            if not data.get('isOk') or not selector or not selector.get('url'):
+                self.log('Playback request did not return a playable media selector', 4)
+                return None
+
+            stream_args = {
+                key: selector[key]
+                for key in ('format', 'formats', 'assetTypes', 'balance',
+                            'auto', 'tracking', 'delivery', 'publicUrl')
+                if key in selector
+            }
+            stream_args['auth'] = self.__beToken
+            stream_url = selector['url'] + '?' + urlencode(stream_args)
+            stream_format = selector.get('format') or selector.get('formats', '').split(',')[0]
+            asset_types = str(selector.get('assetTypes') or '').lower()
+            result = {
+                'url': stream_url,
+                'pid': selector['url'].rstrip('/').rsplit('/', 1)[-1],
+                'type': ('video/mp4' if stream_format == 'MPEG4' else
+                         'application/vnd.apple.mpegurl' if stream_format == 'M3U' else
+                         'application/dash+xml'),
+                'security': 'widevine' in asset_types,
+            }
+            if stream_format == 'MPEG4':
+                return result
+
+            # theplatform rifiuta l'header 'Authorization: Bearer' della sessione Mediaset
+            # ("Authorization type is not 'Basic'"): il token va solo nel parametro auth
+            media_response = self.SESSION.get(selector['url'], params=stream_args,
+                                              headers={'Authorization': None})
+            if not media_response.ok:
+                self.log('Media selector request failed with HTTP status {}'.format(
+                    media_response.status_code), 4)
+                return None
+            try:
+                root = ET.fromstring(media_response.content)
+            except ET.ParseError:
+                self.log('Media selector did not return a valid SMIL document', 4)
+                return None
+
+            def local(node):
+                return node.tag.rsplit('}', 1)[-1]
+
+            def param(node, name):
+                return next((n.attrib.get('value', '') for n in node.iter()
+                             if local(n) == 'param' and n.attrib.get('name') == name), None)
+
+            ref = next((n for n in root.iter() if local(n) == 'ref'), None)
+            if ref is None:
+                self.log('Media selector SMIL did not contain a stream reference', 4)
+                return None
+            exception = param(ref, 'exception')
+            if exception:
+                # es. contenuto riservato agli utenti registrati, geoblocco, ecc.
+                self.log('Media selector returned exception: {}'.format(exception), 4)
+                detail = []
+                for name in ('responseCode', 'isException'):
+                    val = param(ref, name)
+                    if val:
+                        detail.append('{}={}'.format(name, val))
+                for att in ('title', 'abstract'):
+                    if ref.attrib.get(att):
+                        detail.append('{}={}'.format(att, ref.attrib[att][:200]))
+                detail.append('loggato={} profilo={} sid={} token={}'.format(
+                    self.isLoggedIn, 'si' if self.__persona else 'no',
+                    'si' if self.__sid else 'no', len(self.__beToken or '')))
+                detail.append('servizio={}'.format(getattr(self, 'lastPlaybackService', '?')))
+                detail.append('check={}'.format(','.join(sorted(
+                    k for k in (data.get('response') or {}).keys()))[:200]))
+                return {'url': '', 'pid': result['pid'], 'type': '',
+                        'security': False, 'exception': exception,
+                        'detail': '; '.join(detail)}
+            src = ref.attrib.get('src')
+            if not src:
+                video = next((n for n in root.iter()
+                              if local(n) == 'video' and n.attrib.get('src')), None)
+                src = video.attrib['src'] if video is not None else ''
+            if not src:
+                self.log('Media selector SMIL did not contain a stream url', 4)
+                return None
+            # l'url restituito e' il manifest vero (MPD/M3U8), non il selettore SMIL
+            result['url'] = src
+            result['type'] = ref.attrib.get('type', result['type'])
+            result['security'] = ref.attrib.get('security') == 'commonEncryption'
+            tracking = param(ref, 'trackingData')
+            if tracking:
+                for part in tracking.split('|'):
+                    key, separator, value = part.partition('=')
+                    if separator and key == 'pid':
+                        result['pid'] = value
+                        break
+            return result
+
         u = 'https://link.theplatform.eu/s/PR1GhC/'
         if not live:
             u += 'media/'
@@ -526,4 +926,4 @@ class Mediaset(rutils.RUtils):
         return (
             'https://widevine.entitlement.theplatform.eu/wv/web/ModularDrm/getRawWidevineLicense?'
             'releasePid={pid}&account=http://access.auth.theplatform.com/data/Account/'
-            '2702976343&schema=1.0&token={cts}').format(pid=uid, cts=self.cts)
+            '2702976343&schema=1.0&token={token}').format(pid=uid, token=self.__beToken)
