@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.videomediaset" name="Mediaset Infinity" provider-name="phate89, aracnoz" version="2.1.0+matrix.1">
+<addon id="plugin.video.videomediaset" name="Mediaset Infinity" provider-name="phate89, aracnoz, riccardosimo, LucaBegnini" version="2.3.0+matrix.1">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
         <import addon="script.module.phate89" version="1.2.2+matrix.1"/>
@@ -17,14 +17,9 @@
         <description lang="en_GB">All your favorite shows are available to you the day after the airing Tv. Last night you missed your favorite TV drama? No problem, you can finally see her comfortably on KODI whenever you want.</description>
         <license>GPL-2.0-only</license>
         <forum>https://forum.kodi.tv/showthread.php?tid=292876</forum>
-        <source>https://github.com/phate89/plugin.video.videomediaset</source>
+        <source>https://github.com/LucaBegnini/Mediaset-Play-plugin.video.videomediaset</source>
         <reuselanguageinvoker>true</reuselanguageinvoker>
-        <news>2.1.0
-- fixed movie category listing
-- fixed mediaset branding name
-- updated lib helper to fix nexus 20 problems (thx nixxo and CristianSumma)
-- fixed random videos erroring out (thx madpilot78)
-        </news>
+        <news>v2.3.0: accesso con codice TV / QR (niente captcha, nessuna password) e riproduzione dei contenuti protetti sistemata. Dopo l'aggiornamento riavviare Kodi.</news>
         <assets>
             <icon>resources/icon.png</icon>
             <fanart>resources/fanart.jpg</fanart>
