@@ -1,5 +1,9 @@
 # Mediaset Infinity per Kodi (plugin.video.videomediaset)
 
+[\![Dona con PayPal / Donate with PayPal](https://img.shields.io/badge/Dona%20%2F%20Donate-PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/lucabegnini)
+
+Se il plugin ti è utile, puoi offrirmi un caffè ☕ · If you find this add-on useful, you can buy me a coffee ☕
+
 🇮🇹 [Italiano](#italiano) · 🇬🇧 [English](#english)
 
 Fork del plugin di [phate89](https://github.com/phate89/Mediaset-Play-plugin.video.videomediaset), aggiornato per funzionare di nuovo con Mediaset Infinity.
