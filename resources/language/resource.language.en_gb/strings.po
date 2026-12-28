@@ -34,10 +34,6 @@ msgctxt "#32004"
 msgid "Mostra in guida tv anche elementi non riproducibili"
 msgstr "Show in tv guide unplayable items"
 
-msgctxt "#32005"
-msgid "Separa diretta da ricomincia (permette di avere una diretta continua)"
-msgstr "Split live from restart (allows to have a continuous live)"
-
 msgctxt "#32006"
 msgid "Installa widevine per i contenuti protetti"
 msgstr "Install widevine CDM for protected content"
@@ -219,3 +215,19 @@ msgstr "Expires in {min}:{sec:02d}  -  Back to cancel"
 msgctxt "#32152"
 msgid "Annulla"
 msgstr "Cancel"
+
+msgctxt "#32153"
+msgid "Tutti i video della stagione"
+msgstr "All videos of the season"
+
+msgctxt "#32154"
+msgid "Puntate intere"
+msgstr "Full episodes"
+
+msgctxt "#32155"
+msgid "Clip e servizi"
+msgstr "Clips"
+
+msgctxt "#32158"
+msgid "Ricomincia dall'inizio"
+msgstr "Restart from the beginning"

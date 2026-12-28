@@ -34,10 +34,6 @@ msgctxt "#32004"
 msgid "Mostra in guida tv anche elementi non riproducibili"
 msgstr "Mostra in guida tv anche elementi non riproducibili"
 
-msgctxt "#32005"
-msgid "Separa diretta da ricomincia (permette di avere una diretta continua)"
-msgstr "Separa diretta da ricomincia (permette di avere una diretta continua)"
-
 msgctxt "#32006"
 msgid "Installa widevine per i contenuti protetti"
 msgstr "Installa widevine per i contenuti protetti"
@@ -218,4 +214,20 @@ msgstr ""
 
 msgctxt "#32152"
 msgid "Annulla"
+msgstr ""
+
+msgctxt "#32153"
+msgid "Tutti i video della stagione"
+msgstr ""
+
+msgctxt "#32154"
+msgid "Puntate intere"
+msgstr ""
+
+msgctxt "#32155"
+msgid "Clip e servizi"
+msgstr ""
+
+msgctxt "#32158"
+msgid "Ricomincia dall'inizio"
 msgstr ""

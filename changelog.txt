@@ -1,10 +1,17 @@
+[B]2.3.1[/B]
+- main menu follows the Mediaset Infinity catalog: sections are read from the website (e.g. News e Sport, Microdrama, ESG, Italia da Scoprire; Magazine is skipped because it only contains articles) and new ones appear automatically; built-in menu used as fallback
+- each catalog block is checked before it is shown: content is loaded the same way the website does (including the lists picked by the editors, read from the website page), and empty blocks are hidden
+- seasons with several sections (e.g. Le Iene: full episodes, clips, monologues...) open on a list of sections, full episodes first, plus an "All videos of the season" entry
+- video titles start with the date (YYYY-MM-DD) so clips can be matched to their episode, unless the title already contains a date (e.g. "Puntata del 17 dicembre"); films keep their plain title
+- category lists (e.g. Programmi TV > Daytime) show the program name next to the season instead of many identical "2026/2027" entries
+- live channels: selecting a channel always plays the live stream (requested with the Mediaset sign-in token); "Restart from the beginning" is in the context menu of the channels that allow it, and falls back to the live stream when the program cannot be restarted. Channels whose live stream Kodi cannot open (e.g. Canale 5, with a second protected audio track) play the restart stream from the current moment. The "Split live from restart" setting has been removed
+
 [B]2.3.0[/B]
-- nuovo accesso con codice TV / QR (come l'app Mediaset Infinity per Smart TV): niente captcha, nessuna password salvata nel plugin
-- l'accesso viene ricordato e, se un video lo richiede, il plugin lo propone in automatico
-- sistemata la riproduzione dei contenuti protetti (DRM): nuova chiamata playback v3 e richiesta del manifest senza l'header che causava l'errore 401 "Authorization type is not 'Basic'"
-- rimossi email e password dalle impostazioni (il login Mediaset ora richiede il captcha)
-- messaggi diagnostici piu' chiari nel kodi.log (senza dati sensibili)
-- new TV code / QR sign-in (same as the Mediaset Infinity Smart TV app); fixed playback of DRM-protected content; removed email/password settings
+- new TV code / QR sign-in (same as the Mediaset Infinity Smart TV app): no captcha, no password stored in the add-on
+- the sign-in is remembered and, when a video requires it, the add-on offers it automatically
+- fixed playback of DRM-protected content: new playback v3 call and manifest request without the header that caused the 401 "Authorization type is not 'Basic'" error
+- removed the email/password settings (Mediaset login now requires a captcha)
+- clearer diagnostic messages in kodi.log (no sensitive data)
 
 [B]2.2.2[/B]
 - fixed unauthorized responses from ThePlatform feeds

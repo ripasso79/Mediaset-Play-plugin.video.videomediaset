@@ -1,7 +1,9 @@
 import json
+import re
 import xml.etree.ElementTree as ET
 from uuid import uuid4
 from phate89lib import rutils, staticutils  # pylint: disable=import-error
+from resources.lib import sito
 try:
     from urllib.parse import urlencode, quote
 except ImportError:
@@ -342,6 +344,10 @@ class Mediaset(rutils.RUtils):
                     for b in data['response']['blocks']:
                         if 'items' in b:
                             res.extend(b['items'])
+                    for entry in res:
+                        if (isinstance(entry, dict) and
+                                str(entry.get('programtype', '')).lower() == 'serie'):
+                            entry['seriesId'] = entry.get('seriesId') or entry.get('guid')
                 else:
                     res = None
         return res, hasMore
@@ -524,6 +530,51 @@ class Mediaset(rutils.RUtils):
         self.log('Trying to get the movie categories list', 4)
         url = self.__createRecoUrl(uxreference=catcode, pageels=pageels, page=page)
         return self.__getCatsFromUrlV2(url, catcode)
+
+    def OttieniPaginaSito(self, percorso):
+        """Testo dati di una pagina del sito (per leggere menu e blocchi)."""
+        url = sito.SITO + percorso
+        try:
+            res = self.SESSION.get(url, timeout=20, headers={
+                'Authorization': None,
+                'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                               '(KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+                'Accept': 'text/html,application/xhtml+xml',
+                'Accept-Language': 'it-IT,it;q=0.9'})
+        except Exception as err:  # pylint: disable=broad-except
+            self.log('Site page {} not available: {}'.format(percorso, type(err).__name__), 1)
+            return ''
+        if not res.ok:
+            self.log('Site page {} returned HTTP {}'.format(percorso, res.status_code), 1)
+            return ''
+        return sito.testo_pagina(res.text)
+
+    def OttieniCatalogoSito(self):
+        return sito.catalogo(self.OttieniPaginaSito('/programmitv'))
+
+    def OttieniBlocchiPaginaSito(self, percorso):
+        testo = self.OttieniPaginaSito(percorso)
+        res = sito.blocchi(testo)
+        liste = [b for b in res if b[0] == 'lista']
+        self.log('Site page {}: {} blocks, {} sources, {} linked by name'.format(
+            percorso, len(liste), len(sito.ux_pagina(testo)),
+            len([b for b in liste if b[3]])), 1)
+        return res
+
+    def OttieniInfoPaginaSito(self, percorso):
+        """(uxReference usate, contenuti mostrati) di una pagina del sito."""
+        if not percorso:
+            return [], []
+        testo = self.OttieniPaginaSito(percorso)
+        uxs = [ux for ux in sito.ux_pagina(testo) if not ux.startswith('multipleBlock')]
+        return uxs, sito.contenuti(testo)
+
+    def OttieniContenutiPaginaSito(self, percorso):
+        return sito.contenuti(self.OttieniPaginaSito(percorso)) if percorso else []
+
+    def OttieniBlocchiUx(self, uxreference):
+        cats, _ = self.__OttieniBlocchi(uxreference, pageels=15)
+        return cats or []
 
     def OttieniBlocchiFilm(self):
         catcodes24 = ["filmPiuVisti24H", "filmUltimiArrivi",
@@ -770,9 +821,11 @@ class Mediaset(rutils.RUtils):
             return data
         return False
 
-    def OttieniDatiVideo(self, pid, live=False):
-        self.log('Trying to get video data from pid ' + pid, 4)
-        if not live:
+    def OttieniDatiVideo(self, pid, live=False, url=None):
+        self.log('Trying to get video data from pid ' + str(pid), 4)
+        if pid and str(pid).endswith('-restart'):
+            live = True
+        if not live and not url:
             payload = {
                 'contentId': pid,
                 'streamType': 'VOD',
@@ -895,32 +948,118 @@ class Mediaset(rutils.RUtils):
                         break
             return result
 
-        u = 'https://link.theplatform.eu/s/PR1GhC/'
-        if not live:
-            u += 'media/'
-        u += pid + ('?auto=true&balance=true&format=SMIL&formats=MPEG-DASH,MPEG4,M3U&tracking=true'
-                    '&assetTypes=HD,browser,widevine,geoIT|geoNo:HD,browser,geoIT|geoNo:HD,'
-                    'geoIT|geoNo:SD,''browser,widevine,geoIT|geoNo:SD,browser,geoIT|geoNo:SD,'
-                    'geoIT|geoNo')
-        text = self.getText(u)
-        res = {'url': '', 'pid': '', 'type': '', 'security': False}
-        root = ET.fromstring(text)
-        for vid in root.findall('.//{http://www.w3.org/2005/SMIL21/Language}switch'):
-            ref = vid.find('./{http://www.w3.org/2005/SMIL21/Language}ref')
-            res['url'] = ref.attrib['src']
-            res['type'] = ref.attrib['type']
-            if 'security' in ref.attrib and ref.attrib['security'] == 'commonEncryption':
-                res['security'] = True
-            par = ref.find(
-                './{http://www.w3.org/2005/SMIL21/Language}param[@name="trackingData"]')
-            if par is not None:
-                for item in par.attrib['value'].split('|'):
-                    [attr, value] = item.split('=', 1)
-                    if attr == 'pid':
-                        res['pid'] = value
-                        break
-            break
+        return self.__dati_da_smil(url or (
+            'https://link.theplatform.eu/s/PR1GhC/' + ('' if live else 'media/') + pid))
+
+    def __dati_da_smil(self, url):
+        """Dirette e 'ricomincia': il selettore theplatform risponde con un SMIL.
+        Il token di Mediaset va nel parametro auth (non nell'header Authorization)."""
+        params = {'auto': 'true', 'balance': 'true', 'format': 'SMIL',
+                  'formats': 'MPEG-DASH,MPEG4,M3U', 'tracking': 'true',
+                  'assetTypes': 'HD,browser,widevine,geoIT|geoNo:HD,browser,geoIT|geoNo:HD,'
+                                'geoIT|geoNo:SD,browser,widevine,geoIT|geoNo:SD,browser,geoIT|'
+                                'geoNo:SD,geoIT|geoNo'}
+        if self.__beToken:
+            params['auth'] = self.__beToken
+        base, _, query = url.partition('?')
+        for parte in query.split('&'):
+            chiave, sep, valore = parte.partition('=')
+            if sep and chiave not in params:
+                params[chiave] = valore
+        res = {'url': '', 'pid': base.rstrip('/').rsplit('/', 1)[-1], 'type': '',
+               'security': False}
+        try:
+            risposta = self.SESSION.get(base, params=params, headers={'Authorization': None})
+        except Exception as exc:  # pylint: disable=broad-except
+            res['exception'] = 'rete'
+            res['detail'] = type(exc).__name__
+            return res
+        if not risposta.ok:
+            res['exception'] = 'HTTP {}'.format(risposta.status_code)
+            res['detail'] = 'smil {}'.format(base.split('/s/')[-1][:80])
+            return res
+        try:
+            root = ET.fromstring(risposta.content)
+        except ET.ParseError:
+            res['exception'] = 'risposta non SMIL'
+            res['detail'] = risposta.text[:120].replace('\n', ' ')
+            return res
+
+        def local(node):
+            return node.tag.rsplit('}', 1)[-1]
+
+        def param(node, name):
+            return next((n.attrib.get('value', '') for n in node.iter()
+                         if local(n) == 'param' and n.attrib.get('name') == name), None)
+
+        ref = next((n for n in root.iter() if local(n) == 'ref'), None)
+        if ref is None:
+            video = next((n for n in root.iter()
+                          if local(n) == 'video' and n.attrib.get('src')), None)
+            if video is None:
+                res['exception'] = 'SMIL senza flusso'
+                return res
+            ref = video
+        eccezione = param(ref, 'exception')
+        if eccezione:
+            res['exception'] = eccezione
+            res['detail'] = '{} token={}'.format(
+                (ref.attrib.get('abstract') or ref.attrib.get('title') or '')[:150],
+                'si' if self.__beToken else 'no')
+            return res
+        res['url'] = ref.attrib.get('src', '')
+        tipo = ref.attrib.get('type', '')
+        if not tipo:
+            low = res['url'].lower().split('?')[0]
+            tipo = ('application/vnd.apple.mpegurl' if low.endswith('.m3u8') else
+                    'video/mp4' if low.endswith('.mp4') else 'application/dash+xml')
+        res['type'] = tipo
+        res['security'] = ref.attrib.get('security') == 'commonEncryption'
+        tracking = param(ref, 'trackingData')
+        if tracking:
+            for part in tracking.split('|'):
+                key, separator, value = part.partition('=')
+                if separator and key == 'pid':
+                    res['pid'] = value
+                    break
         return res
+
+    def ManifestSenzaProtezione(self, url, ua=None):
+        """True se il manifest DASH non contiene dati di protezione (flusso in chiaro)."""
+        try:
+            res = self.SESSION.get(url, timeout=10, headers={
+                'Authorization': None, 'user-agent': ua or self.SESSION.headers.get('user-agent')})
+        except Exception:  # pylint: disable=broad-except
+            return False
+        if not res.ok:
+            return False
+        testo = res.text
+        kids = set(k.replace('-', '').lower() for k in re.findall(
+            r'default_KID\s*=\s*"([0-9a-fA-F-]{32,36})"', testo))
+        flussi = []
+        self.flussoSenzaChiave = False
+        for blocco in re.findall(r'<AdaptationSet\b(.*?)</AdaptationSet>', testo, re.S):
+            testa = blocco.split('>', 1)[0]
+            tipo = re.search(r'(?:contentType|mimeType)="([^"]+)"', blocco)
+            lingua = re.search(r'\blang="([^"]+)"', testa)
+            ruolo = re.search(r'<Role[^>]*value="([^"]+)"', blocco)
+            protezioni = blocco.count('<ContentProtection')
+            con_chiave = 'default_KID' in blocco or 'default_KID' in testa
+            if protezioni and not con_chiave:
+                self.flussoSenzaChiave = True
+            if len(flussi) >= 2 and protezioni:
+                # dal terzo flusso protetto in poi (es. seconda lingua audio di Canale 5 e
+                # Rete 4) Kodi non riesce a ricavare i dati per sbloccare la diretta
+                self.flussoSenzaChiave = True
+            flussi.append('{}[{}{}{},prot{}{}]'.format(
+                tipo.group(1) if tipo else '?', lingua.group(1) if lingua else '-',
+                ',' if ruolo else '', ruolo.group(1) if ruolo else '', protezioni,
+                ',kid' if con_chiave else ',senza-kid'))
+        self.ultimoManifest = 'protezione={} pssh={} kid={} chiavi={} periodi={} flussi={}'.format(
+            testo.count('ContentProtection'), testo.count('pssh'),
+            testo.count('default_KID'), len(kids), testo.count('<Period'),
+            ' '.join(flussi) or testo.count('<AdaptationSet'))
+        return '<MPD' in testo and 'ContentProtection' not in testo and 'pssh' not in testo
 
     def OttieniWidevineAuthUrl(self, uid):
         return (
