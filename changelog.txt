@@ -1,3 +1,10 @@
+[B]2.3.2[/B]
+- fixed: the add-on did not open on Kodi 22 (Piers) ("Error getting plugin://plugin.video.videomediaset/", TypeError in ListItem.setInfo)
+- no longer depends on script.module.phate89: the helper functions the add-on used (menu items, playback, settings, HTTP session, dates) are now part of the add-on (derived from phate89's GPL-2.0 module)
+- video information (title, plot, season, episode, duration, genres, cast...) now uses the Kodi InfoTag API (Kodi 20 and later); Kodi 19 keeps the old method
+- the "setInfo() is deprecated" warning no longer appears in kodi.log
+- new dependency: script.module.requests (official Kodi module, installed automatically)
+
 [B]2.3.1[/B]
 - main menu follows the Mediaset Infinity catalog: sections are read from the website (e.g. News e Sport, Microdrama, ESG, Italia da Scoprire; Magazine is skipped because it only contains articles) and new ones appear automatically; built-in menu used as fallback
 - each catalog block is checked before it is shown: content is loaded the same way the website does (including the lists picked by the editors, read from the website page), and empty blocks are hidden

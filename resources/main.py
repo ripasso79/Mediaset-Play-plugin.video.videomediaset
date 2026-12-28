@@ -5,7 +5,7 @@ import time
 from datetime import timedelta
 from resources.lib.mediaset import Mediaset
 from resources.mediaset_datahelper import _gather_info, _gather_art, _gather_media_type
-from phate89lib import kodiutils, staticutils  # pylint: disable=import-error
+from resources.lib import kodiutils, staticutils
 
 
 def _info(msg):
@@ -1142,9 +1142,9 @@ class KodiMediaset(object):
                 for prog in chan['listings']:
                     if prog['startTime'] <= now <= prog['endTime']:
                         guid = chan['guid']
-                        chans[guid] = {'title': '{} - {}'.format(kodiutils.py2_encode(chan['title']),
-                                                                 kodiutils.py2_encode(
-                                                                     prog["mediasetlisting$epgTitle"])),
+                        chans[guid] = {'title': '{} - {}'.format(chan['title'],
+                                                                 
+                                                                     prog["mediasetlisting$epgTitle"]),
                                        'infos': _gather_info(prog),
                                        'arts': _gather_art(prog),
                                        'restartAllowed': prog.get('mediasetlisting$restartAllowed', False)}

@@ -2,7 +2,7 @@ import json
 import re
 import xml.etree.ElementTree as ET
 from uuid import uuid4
-from phate89lib import rutils, staticutils  # pylint: disable=import-error
+from resources.lib import rutils, staticutils
 from resources.lib import sito
 try:
     from urllib.parse import urlencode, quote
